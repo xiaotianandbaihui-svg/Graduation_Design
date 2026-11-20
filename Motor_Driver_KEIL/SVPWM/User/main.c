@@ -13,15 +13,15 @@
 
 
 volatile int8_t dir1=0,dir2=0;//标记运动方向 1：小车向前运动  0：小车向后运动
-volatile int8_t car_forward_electircal_forward_1=1,car_forward_electircal_forward_2=-1;//记录车运行的方向和轮子转动的机械方向是否匹配，如果电角度增长方向对应轮子使得车前进的方向一致，那么就为1，反之为-1
-uint8_t go=0;//轮足开始运行的总开关，初始的时候为0
+volatile int8_t car_forward_electircal_forward_1=1,car_forward_electircal_forward_2=1;//记录车运行的方向和轮子转动的机械方向是否匹配，如果电角度增长方向对应轮子使得车前进的方向一致，那么就为1，反之为-1
+/* 正式控制收到首包姿态后启动；跳跃启停由CAN模式握手管理。 */
 
 
 #define IMU_PERIOD_MS 10//陀螺仪刷新周期，单位ms
 #define CAN_Time_Out_Threshold 15//CAN超时阈值
 #define USE_DIFFERENT_PID_ARGUMENTS 0//是否使用不同的PID参数，1为使用，0为不使用
 #define Central_Driver 0
-#define Formal 2 //用来控制代码调试模式和正式模式，我比较蠢咯，这种方法也不错QWQ，主要是硬件没到，现在的工作都是“预制软件”
+#define Formal 3 //用来控制代码调试模式和正式模式，我比较蠢咯，这种方法也不错QWQ，主要是硬件没到，现在的工作都是“预制软件”
 
 
 
@@ -110,11 +110,11 @@ int main(void)
 	if (!CAN_Init_Together()) Drive_Fault("CAN init failed");
 	/*初始化pitch的PID控制器*/
 	Balance_Init(0,&for_balance_pitch);
-	Balance_Start(&for_balance_pitch);//开启PID，放心，这里只是把积分项啊这些东西全部清零了
+
 	
   /*初始化yaw的PID控制器*/
 	Balance_Init(1,&for_balance_yaw);
-	Balance_Start(&for_balance_yaw);//开启PID，放心，这里只是把积分项啊这些东西全部清零了
+
 	IMU_TimerInit();/*初始化定时器3，用于检测CAN超时*/
 	TIM_Cmd(TIM3, ENABLE);/*超时检测开！！！！！！但是呢，这个是只针对CAN的*/
 	
@@ -154,6 +154,8 @@ int main(void)
 	float angle_speed_1=0;
 	float angle_speed_2=0;
 
+    if (!Balance_Start(&for_balance_pitch) || !Balance_Start(&for_balance_yaw))
+        Drive_Fault("PID init failed");
 	DriveStage stage = DRIVE_FEEDBACK;
 
 	while (1)
@@ -163,7 +165,7 @@ int main(void)
 
 		/*检查电机是不是处于错误状态*/
         if (MotorCurrent_GetStatus() < 0) {
-            printf("Current fault: %d\n", (int)MotorCurrent_GetStatus());
+            MotorCurrent_PrintFault();
             Drive_Fault("Current loop stopped");
         }
 
@@ -173,17 +175,23 @@ int main(void)
         CAN_DriveCommand = CAN_DRIVE_NONE;
         NVIC_EnableIRQ(USB_LP_CAN1_RX0_IRQn);
         if (mode != CAN_DRIVE_NONE) {
-            MotorCurrent_Stop();
-            Balance_Stop(&for_balance_pitch); Balance_Stop(&for_balance_yaw);
-            pid_output[0] = pid_output[1] = 0;
-            if_We_Should_Infrom_Main_Function_to_PID = 0;
-            CAN_Time_Out_Counter = 0;
-            stage = DRIVE_PAUSED;
-            if (mode == CAN_DRIVE_RESUME) {
-                if (!Balance_Start(&for_balance_pitch) || !Balance_Start(&for_balance_yaw))
-                    Drive_Fault("PID restart failed");
-                stage = DRIVE_FEEDBACK; /* 必须重新收齐姿态和目标，旧PWM不能恢复 */
+            /* 同一模式的重发只补ACK，不重新停止电流环或清掉新控制帧。 */
+            if ((mode == CAN_DRIVE_PAUSE && stage != DRIVE_PAUSED) ||
+                (mode == CAN_DRIVE_RESUME && stage == DRIVE_PAUSED)) {
+                MotorCurrent_Stop();
+                Balance_Stop(&for_balance_pitch); Balance_Stop(&for_balance_yaw);
+                pid_output[0] = pid_output[1] = 0;
+                NVIC_DisableIRQ(USB_LP_CAN1_RX0_IRQn);
+                if_We_Should_Infrom_Main_Function_to_PID = 0;
+                NVIC_EnableIRQ(USB_LP_CAN1_RX0_IRQn);
+                stage = DRIVE_PAUSED;
+                if (mode == CAN_DRIVE_RESUME) {
+                    if (!Balance_Start(&for_balance_pitch) || !Balance_Start(&for_balance_yaw))
+                        Drive_Fault("PID restart failed");
+                    stage = DRIVE_FEEDBACK; /* 收到新姿态后才启动，旧目标不会恢复。 */
+                }
             }
+            CAN_Time_Out_Counter = 0;
             while (!CAN_SendDriveModeAck(mode))
                 if (CAN_Time_Out_Counter > CAN_Time_Out_Threshold) Drive_Fault("Mode ACK failed");
         }
@@ -194,19 +202,16 @@ int main(void)
 		
 		
 
-		/*跳跃停机*/
-		if(go==1)
-		{
-			if (MotorCurrent_GetStatus() == MOTOR_CURRENT_STOPPED) {/*电机只要是停了，就要把电机启动*/
-                CAN_Time_Out_Counter = 0;
-                if (!MotorCurrent_Start()) {
-                    printf("Current start fault: %d\n", (int)MotorCurrent_GetStatus());
-                    Drive_Fault("Current start failed");
-                }
-            }
-            /* 主循环只算外环并发布Iq目标；TIM1独立完成电流采样和PWM更新。 */
+        /* 上电/恢复后先等首包，避免主控尚未就绪时启动100ms指令超时。 */
 			if(if_We_Should_Infrom_Main_Function_to_PID==0x01&&stage==DRIVE_FEEDBACK)
 			{
+                if (MotorCurrent_GetStatus() == MOTOR_CURRENT_STOPPED) {
+                    CAN_Time_Out_Counter = 0;
+                    if (!MotorCurrent_Start()) {
+                        MotorCurrent_PrintFault();
+                        Drive_Fault("Current start failed");
+                    }
+                }
 				stage=DRIVE_TARGET;/*进入等待目标角度的阶段*/
 				if(MotorCurrent_ReadSpeed(&angle_speed_1,&angle_speed_2)==0)/*读取轮子速度，单位：rpm*/
 				{
@@ -249,11 +254,15 @@ int main(void)
 			}
 			else if(if_We_Should_Infrom_Main_Function_to_PID==0x03&&stage==DRIVE_TARGET)
 			{
-				stage=DRIVE_FEEDBACK;//回到读取第一包
-				for_balance_pitch.upright_deg=target_angle[0];/*设置目标角度*/
-				for_balance_yaw.upright_deg=target_angle[1];/*设置目标角度*/
-				if_We_Should_Infrom_Main_Function_to_PID=0;
-				if(Balance_Update(&for_balance_pitch,the_angles[0],angle_speed_1,angle_speed_2,pid_output_for_pitch,0)==0)
+                float measured[2];
+                NVIC_DisableIRQ(USB_LP_CAN1_RX0_IRQn);
+                measured[0] = the_angles[0]; measured[1] = the_angles[1];
+                for_balance_pitch.upright_deg = target_angle[0];
+                for_balance_yaw.upright_deg = target_angle[1];
+                if_We_Should_Infrom_Main_Function_to_PID = 0;
+                NVIC_EnableIRQ(USB_LP_CAN1_RX0_IRQn);
+                stage = DRIVE_FEEDBACK;
+				if(Balance_Update(&for_balance_pitch,measured[0],angle_speed_1,angle_speed_2,pid_output_for_pitch,0)==0)
 				{
 							/*错误处理，暂且不做复杂处理，如果出现严重“挖地，学牢大坠机”的情况，我们考虑直接停机作为处理方法，平常的调试，此处可以打印信息*/
 						MotorCurrent_Stop();
@@ -261,7 +270,7 @@ int main(void)
 				}
 
 				/*yaw角度的平衡*/
-				if(Balance_Update(&for_balance_yaw,the_angles[1],angle_speed_1,angle_speed_2,pid_output_for_yaw,1)==0)
+				if(Balance_Update(&for_balance_yaw,measured[1],angle_speed_1,angle_speed_2,pid_output_for_yaw,1)==0)
 				{
 						/*错误处理，暂且不做复杂处理，如果出现严重“挖地，学牢大坠机”的情况，我们考虑直接停机作为处理方法，平常的调试，此处可以打印信息*/
 						MotorCurrent_Stop();
@@ -287,7 +296,8 @@ int main(void)
                     Drive_Fault("Current command failed");
 				
 			}
-			if(CAN_Time_Out_Counter>CAN_Time_Out_Threshold)/*目前是3包数据的时间收不到，就认为死机了*/
+			if(MotorCurrent_GetStatus() == MOTOR_CURRENT_RUNNING &&
+               CAN_Time_Out_Counter>CAN_Time_Out_Threshold)/* 仅运行后监测通信中断 */
 			{
 				/*错误处理，暂且不做复杂处理，如果出现严重“挖地，学牢大坠机”的情况，我们考虑直接停机作为处理方法，平常的调试，此处可以打印信息*/
 				MotorCurrent_Stop();
@@ -295,11 +305,6 @@ int main(void)
 				printf("CAN Timeout!\n");/*此处卡死*/
 				} 
 			}
-		}
-		else
-		{
-			MotorCurrent_Stop();
-		}
 	}
 }
 #elif (Formal==2)//测量电机转动方向和小车运动方向极性的关系，设置
@@ -313,8 +318,8 @@ int main(void)
         while (1) {}
     }
 
-    if (!SVPWM_Set(0u, 0.0f, 100u) ||
-        !SVPWM_Set(1u, 0.0f, 100u)) {
+    if (!SVPWM_Set(0u, 0.0f, 500u) ||
+        !SVPWM_Set(1u, 0.0f, 500u)) {
         SVPWM_Stop(0u);
         SVPWM_Stop(1u);
         printf("SVPWM output failed\r\n");
@@ -333,50 +338,61 @@ int main(void)
 	}
 }
 #elif (Formal==3)
-/* 电机初始化诊断：9600波特率，8位数据、无校验、1位停止位。
- * 仅用于电源短路已排除的板子，两轮悬空，静止上电。
- * 复用正常初始化及0/90度对齐，输出一次报告后保持高阻。
- * 不启动CAN、PID和电流环；复位才会重新测试。 */
-#include "current_loop.h"
-float mechanical_deg_test_1=0,mechanical_deg_test_2=0;
-uint8_t prob1=0,prob2=0;
-
+/* 固定Iq转矩测试：两轮悬空，静止上电完成编码器对齐。
+ * 复用现有电流环接口；只启动一次，故障停机后需复位，不自动重启。
+ * 串口115200；TIM1独立执行电流环，主循环只更新目标和打印。 */
 int main(void)
 {
-	Serial_Init();		//串口初始化
-	TLE5012B_BusInit(); /* 先配置SPI2和两路片选，Motor_init内再检查编码器。 */
-	/*特别注意，轮子需要校准，所以请先把车子拿起来，不然很可能导致车子直接和你Say Good_Bye，你也不想他变为牢大吧！！！*/
-	if (!Motor_init()) {
-		while (1) { printf("Motor init failed\n"); Delay_ms(500); }
-	}
-	if (!MotorCurrent_Init()) Drive_Fault("Current init failed");
-	printf("will while\n");
+    const int16_t command_1 = -200, command_2 = 200; /* 指令幅值1000对应电流上限；Iq与指令反号 */
+    uint32_t step_us;
+    MotorCurrent_Status status;
+
+    Serial_Init();
+    TLE5012B_BusInit();
+    if (!Motor_init()) {
+        printf("Motor init failed\r\n");
+        goto stopped;
+    }
+    if (!MotorCurrent_Init()) goto stopped;
+
+    /* 说明文字先打印，启动后要在100ms内持续更新目标。 */
+    printf("Constant Iq: M1=%.3fA M2=%.3fA, Id=0\r\n",
+           -(float)command_1 * MOTOR_CURRENT_LIMIT_A / 1000.0f,
+           -(float)command_2 * MOTOR_CURRENT_LIMIT_A / 1000.0f);
+    printf("Current loop: %luHz\r\n", (unsigned long)MOTOR_CURRENT_HZ);
+    printf("M1 PI: D Kp=%.4f Ki=%.4f; Q Kp=%.4f Ki=%.4f\r\n",
+           MOTOR_CURRENT_M1_KP_D, MOTOR_CURRENT_M1_KI_D,
+           MOTOR_CURRENT_M1_KP_Q, MOTOR_CURRENT_M1_KI_Q);
+    printf("M2 PI: D Kp=%.4f Ki=%.4f; Q Kp=%.4f Ki=%.4f\r\n",
+           MOTOR_CURRENT_M2_KP_D, MOTOR_CURRENT_M2_KI_D,
+           MOTOR_CURRENT_M2_KP_Q, MOTOR_CURRENT_M2_KI_Q);
+    printf("Columns: target_Iq1(A),Id1(A),Iq1(A)\r\n");
+
+    if (!MotorCurrent_Start()) goto stopped;
+    if (!MotorCurrent_SetCommand(command_1, command_2)) goto stopped;
+    Delay_ms(10u); /* 等首批中断完成，避免把启动时清零的缓存当成实测值。 */
+    if (MotorCurrent_GetStatus() != MOTOR_CURRENT_RUNNING) goto stopped;
+    step_us = MotorCurrent_LastStepUs();
+    if (step_us == 0u) {
+        MotorCurrent_Stop();
+        printf("TIM1 has not completed a current-loop interrupt\r\n");
+        goto stopped;
+    }
+    printf("TIM1 active: last interrupt=%luus\r\n", (unsigned long)step_us);
+
     while (1) {
+        /* 固定转矩测试主动保持同一目标；正式模式仍由外环提交新目标。 */
+        if (!MotorCurrent_SetCommand(command_1, command_2)) goto stopped;
+        print(); /* 沿用现有打印函数：前两列为电机1的Id、Iq。 */
+        Delay_ms(20u); /* 中断保持开启；连同串口耗时须小于100ms指令超时。 */
+    }
 
-			if (MotorCurrent_GetStatus() == MOTOR_CURRENT_STOPPED) {/*电机只要是停了，就要把电机启动*/
-                if (!MotorCurrent_Start()) {
-                    printf("Current start fault: %d\n", (int)MotorCurrent_GetStatus());
-                    Drive_Fault("Current start failed");
-                }
-            }
-			MotorCurrent_SetCommand(500,-500);
-			
-			print();
-//		TLE5012B_ReadAngle(0, &mechanical_deg_test_1);
-//		TLE5012B_ReadAngle(1, &mechanical_deg_test_2);
-//		printf("%.3f,%.3f\r\n",mechanical_deg_test_1,mechanical_deg_test_2);
-//		Delay_ms(50);
-//		prob1=SVPWM_Set(0u, 0.0f, 100u);
-//		prob2=SVPWM_Set(1u, 0.0f, 100u);
-//    if (!prob1 || !prob2) {
-//        SVPWM_Stop(0u);
-//        SVPWM_Stop(1u);
-//        printf("SVPWM output failed\r\n");
-//        while (1) {}
-//    }
-		
-	}
-
+stopped:
+    status = MotorCurrent_GetStatus();
+    MotorCurrent_Stop();
+    printf("Current stopped: %d\r\n", (int)status);
+    MotorCurrent_PrintFault(); /* 打印原故障步骤/采样值，不用清零后的Id/Iq猜原因。 */
+    while (1) {}
 }
 #endif
 

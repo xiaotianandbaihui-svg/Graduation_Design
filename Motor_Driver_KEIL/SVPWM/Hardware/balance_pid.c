@@ -143,7 +143,8 @@ int Balance_Update(BalancePID *b, float tilt_deg,
     }
     else if(Pitch_or_Yaw==0)
     {
-        if (!b->running || fabsf(error) > b->fall_deg ) goto fail;
+        if (!b->running || !isfinite(tilt_deg) ||
+            fabsf(tilt_deg - BALANCE_UPRIGHT_PITCH_DEG) > b->fall_deg) goto fail;
         u=PID_Step(&b->angle,error, 0,1);/*最后的1代表这是角度PID*/
         if (!isfinite(u)) goto fail; /* 异常浮点不能转成整数命令 */
         command[0]=command[1]=(int16_t)(u >= 0.0f ? u + 0.5f : u - 0.5f);/*这里的±0.5f就是专门用于四舍五入的*/

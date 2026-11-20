@@ -25,6 +25,7 @@
 #define TLE_REG_MOD2       0x08u
 #define TLE_REG_MOD3       0x09u
 #define TLE_REG_MOD4       0x0Eu
+#define TLE_REG_TCO_Y      0x0Fu /* 高字节为原有参数，低字节为配置CRC */
 
 typedef enum {
     TLE_OK = 0,
@@ -39,14 +40,16 @@ typedef enum {
 /* 上电先调用一次BusInit，配置两颗编码器共用的SPI2及片选并等待10ms。
  * SPI2：主机、16位、MSB先、CPOL=Low、CPHA=2Edge、双线全双工、软件NSS。
  * PB13=SCK，PB14=MISO，PB15=MOSI；默认推挽SSC时SCK不超过8MHz。
- * id=0：CS为PA4；id=1：CS为PB1。未选中的CS保持高。
+ * id=0：CS为PA4；id=1：CS为PB12。未选中的CS保持高。
  * Init/Read/Write只访问编码器，不重新配置SPI2，也不执行电机控制。
  * 同一SPI总线不可被其他中断/任务同时使用。 */
 
 void TLE5012B_BusInit(void);
 /* 最近一次实际SSC传输的结果；只读缓存，不重新访问SPI。 */
 TLE_Result TLE5012B_GetLastResult(uint8_t id);
-TLE_Result TLE5012B_Init(uint8_t id); /* 清上电状态，检查360度量程/DSPU并读角度 */
+/* 停机初始化：检查内部时钟/360度量程，开启PREDICT并更新配置CRC、读回确认。
+ * 只改变RAM配置中的预测位及CRC，每次上电重新设置；原函数签名不变。 */
+TLE_Result TLE5012B_Init(uint8_t id);
 TLE_Result TLE5012B_ReadReg(uint8_t id, uint8_t reg, uint16_t *value);
 TLE_Result TLE5012B_WriteReg(uint8_t id, uint8_t reg, uint16_t value);
 TLE_Result TLE5012B_ReadAngle(uint8_t id, float *degrees); /* [0, 360)，机械角 */

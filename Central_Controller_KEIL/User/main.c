@@ -47,7 +47,7 @@ extern volatile uint32_t CAN_Time_Out_Counter;/*CAN超时计数器*/
 
 
 #if Central_Driver
-float angle[3];                      /* Pitch、Yaw、Roll，度；仅主循环写 */
+float angle[3]; /* 车体Pitch、Yaw、Roll；按安装约定分别取IMU的Roll、Yaw、Pitch。 */
 volatile float Speed[2]={0};//双轮转速,单位是：rpm
 /* TIM2累计毫秒，可自然回绕；跳跃按无符号差值计时，不清零这个公共时钟。 */
 static volatile uint32_t control_time_ms;/*一个全局时钟，允许回绕。。*/
@@ -135,16 +135,20 @@ static void Control_Fault(const char *message)
 }
 
 /* 只在进入/退出跳跃时握手；收到确认才改变另一块板的控制职责。 */
-static void Drive_SetMode(uint8_t mode)
+static void Drive_SetMode(uint8_t mode, uint32_t timeout_ms)
 {
-    uint32_t started = control_time_ms;
+    uint32_t started = control_time_ms, last_send = started - 20u;
     CAN_DriveModeAck = CAN_DRIVE_NONE;
-    while (!CAN_SendDriveMode(mode))
-        if ((uint32_t)(control_time_ms - started) >= 100u) Control_Fault("Drive mode send timeout");
-    while (CAN_DriveModeAck != mode)/*这是在等待驱动板回应*/
-        if ((uint32_t)(control_time_ms - started) >= 100u) Control_Fault("Drive mode ACK timeout");
+    while (CAN_DriveModeAck != mode) {
+        uint32_t now = control_time_ms;
+        if ((uint32_t)(now - started) >= timeout_ms) Control_Fault("Drive mode ACK timeout");
+        /* 模式指令允许重试；驱动板对重复PAUSE/RESUME只重发ACK。 */
+        if ((uint32_t)(now - last_send) >= 20u && CAN_SendDriveMode(mode)) last_send = now;
+    }
+    NVIC_DisableIRQ(USB_LP_CAN1_RX0_IRQn);
     if_We_Should_Infrom_Main_Function_to_PID = 0;
     CAN_Time_Out_Counter = 0;
+    NVIC_EnableIRQ(USB_LP_CAN1_RX0_IRQn);
 }
 /*读取加速度*/
 static float Read_Acceleration(void)
@@ -165,15 +169,12 @@ static void Read_Attitude(void)
     uint32_t sampled_cycles, elapsed_cycles;
     uint8_t use_acc = Robot_State == ROBOT_NORMAL; /* 跳跃冲击/失重时不用加速度修正倾角。 */
     if (use_acc) (void)Read_Acceleration(); /* 跳跃加速度由Jump_Update独立采集 */
-    imu963ra_get_gyro();
-    imu963ra_get_mag();
+    imu963ra_get_gyro(); /* 正式模式不采集磁力计，避免电机磁场干扰。 */
     if (imu963ra_spi_error) Control_Fault("IMU SPI error");
     imu963ra_gyro_x_transition = imu963ra_gyro_transition(imu963ra_gyro_x);
     imu963ra_gyro_y_transition = imu963ra_gyro_transition(imu963ra_gyro_y);
     imu963ra_gyro_z_transition = imu963ra_gyro_transition(imu963ra_gyro_z);
-    imu963ra_mag_x_transition = imu963ra_mag_transition(imu963ra_mag_x);
-    imu963ra_mag_y_transition = imu963ra_mag_transition(imu963ra_mag_y);
-    imu963ra_mag_z_transition = imu963ra_mag_transition(imu963ra_mag_z);
+
 
     sampled_cycles = IMU_CYCLE_NOW;
     elapsed_cycles = (uint32_t)(sampled_cycles - last_sampled_cycles);
@@ -183,7 +184,7 @@ static void Read_Attitude(void)
             use_acc ? imu963ra_acc_y_transition : 0.0f,
             use_acc ? imu963ra_acc_z_transition : 0.0f,
             imu963ra_gyro_x_transition, imu963ra_gyro_y_transition, imu963ra_gyro_z_transition,
-            imu963ra_mag_x_transition, imu963ra_mag_y_transition, imu963ra_mag_z_transition,
+            0.0f, 0.0f, 0.0f, /* 复用已有归一化/保护逻辑，零磁场输入关闭磁校正。 */
             &angle[0], &angle[2], &angle[1], (float)elapsed_cycles / (float)SystemCoreClock))
         Control_Fault("IMU attitude invalid");
 
@@ -199,34 +200,59 @@ static void Resume_Control(void)
     target_Speed = 0;
     current_target_angle_pitch_yaw[0] = 0;
     current_target_angle_pitch_yaw[1] = angle[1];
-    Drive_SetMode(CAN_DRIVE_RESUME);
+    Drive_SetMode(CAN_DRIVE_RESUME, 100u);
     Jump_Request = 0; /* 丢弃跳跃/恢复期间残留的请求，避免落地后立即再次起跳。 */
 }
 
 #if (Formal==1)
+static void Init_Attitude(void)
+{
+    float norm = Read_Acceleration();
+    if (!(norm >= 0.8f && norm <= 1.2f)) Control_Fault("Keep IMU still at startup");
+    IMU_InitQuaternion(imu963ra_acc_x_transition, imu963ra_acc_y_transition, imu963ra_acc_z_transition);
+    /* IMU Roll->车体Pitch，IMU Pitch->车体Roll；Yaw以本次上电方向为0。 */
+    IMU_3Axis_Acc(imu963ra_acc_x_transition, imu963ra_acc_y_transition, imu963ra_acc_z_transition,
+                 &angle[0], &angle[2]);
+    angle[1] = 0.0f;
+}
+
 int main(void)
 {
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);/*上位机一定要设置为优先级4，FreeRTOS的普通要求*/
-    Servo_Init(SERVO_PERIOD_US);
+    if (Servo_Init(SERVO_PERIOD_US) != SERVO_OK) Control_Fault("Servo init failed");
     Leg_ResetFootPositionHistory();
     Serial_Init();
     if (!CAN_Init_Together()) Control_Fault("CAN init failed");
-    while (imu963ra_init()) {}
+    while (imu963ra_init_6axis()) {}
     Delay_s(5);/*先等待一下,等待IMU完全稳定，经过测试，不等待稳定会出现BUG*/
     IMU_TimerInit(); /* 仍由调试启动处开启TIM2 */
     SpeedPID_Init(&Speed_PID);
     FootPID_Init(&Foot_PID);
     if (Leg_SetFootPositions(current_leg_x, current_leg_height) != LEG_IK_OK)
         Control_Fault("Initial foot position rejected");
-    last_sampled_cycles = IMU_CYCLE_NOW; /* 预热结束后建立DWT基准，不能使用毫秒时钟 */
-    flag_to_update_Attitude = 1; /* 第一次普通控制前先取得姿态 */
-    TIM_Cmd(TIM2,ENABLE);
+    Delay_ms(FOOT_INITIAL_SETTLE_MS); /* 等待初始腿位，不把刚发出的指令当成已到位。 */
+
+    Drive_SetMode(CAN_DRIVE_RESUME, 10000u); /* 上电允许驱动板完成编码器对齐。 */
+    Init_Attitude();
+    NVIC_DisableIRQ(TIM2_IRQn);
+    last_sampled_cycles = IMU_CYCLE_NOW;
+    inner_counter_PID = inner_counter_Attitude = 0u;
+    flag_to_update_PID = flag_to_update_Attitude = 0u;
+    CAN_Time_Out_Counter = 0u;
+    NVIC_EnableIRQ(TIM2_IRQn);
+
+    TIM_Cmd(TIM2, ENABLE);
     while (1) {
         float wheels[2], next_x[2], next_y[2];
         uint8_t pid_due, attitude_due;
 
-        if(Serial_ProcessControl()) /* 接收遥控目标，保持PID和跳跃在主循环执行 */
-            Serial_SendFeedback((Speed[0]+Speed[1])/2,angle[1]);
+        if (Serial_ProcessControl()) {
+            /* 不消费CAN控制握手标志，只读取同一帧轮速作LoRa回应。 */
+            NVIC_DisableIRQ(USB_LP_CAN1_RX0_IRQn);
+            wheels[0] = Speed[0]; wheels[1] = Speed[1];
+            NVIC_EnableIRQ(USB_LP_CAN1_RX0_IRQn);
+            Serial_SendFeedback(WheelSpeed_ForwardMean(wheels), angle[1]);
+        }
         if (Robot_State == ROBOT_FAULT) Control_Fault("Jump failed");
         if (Robot_State == ROBOT_NORMAL && CAN_Time_Out_Counter > 3)
             Control_Fault("CAN Time Out");
@@ -244,7 +270,7 @@ int main(void)
         if (Jump_Request) {
             Jump_Request = 0; /* 跳跃中再次请求直接消费，不重新启动 */
             if (Robot_State == ROBOT_NORMAL) {
-                Drive_SetMode(CAN_DRIVE_PAUSE); /* 确认两路PWM已停，才允许移动腿 */
+                Drive_SetMode(CAN_DRIVE_PAUSE, 100u); /* 确认两路PWM已停，才允许移动腿 */
                 target_Speed = 0;
                 if (Jump_Start(control_time_ms) == JUMP_ERROR) {
                     if (Robot_State == ROBOT_FAULT) Control_Fault("Jump command failed");
@@ -257,7 +283,7 @@ int main(void)
         if (Robot_State != ROBOT_NORMAL) {
             int8_t result = Jump_Update(control_time_ms); /* 每轮检查1ms时钟，内部按需采集加速度 */
             if (result == JUMP_ERROR) Control_Fault("Jump failed");/*跳跃错误后，此处卡死*/
-            if (result == JUMP_LANDED) Resume_Control();/*成功落地，通知恢复控制*/ */
+            if (result == JUMP_LANDED) Resume_Control();/*成功落地，通知恢复控制*/
             continue; /* 必须位于普通CAN/PID之前：跳跃期间屏蔽下面的控制帧和PID。 */
         }
         if(pid_due) { /* 跳跃期间的PID通知已消费，不积压到恢复后 */
@@ -271,16 +297,29 @@ int main(void)
             while (!CAN_Angle_and_LegHeight_Send_Second_Package(
                     current_target_angle_pitch_yaw[0], current_target_angle_pitch_yaw[1]))
                 if (CAN_Time_Out_Counter > 3) Control_Fault("CAN Time Out");
-            if (FootPID_Update(&Foot_PID, angle[2], wheels,
-                    current_leg_x, current_leg_height, next_x, next_y)) {
-                LegIK_Result status = Leg_SetFootPositions(next_x, next_y);
-                if (status == LEG_IK_OK) {
-                    for (unsigned i = 0; i < 2; ++i) {
-                        current_leg_x[i] = next_x[i];
-                        current_leg_height[i] = next_y[i];
-                    }
-                } else printf("Foot position rejected: %d\n", (int)status);
+            FootPID next_pid = Foot_PID;
+            if (!FootPID_Update(&next_pid, angle[2], wheels,
+                    current_leg_x, current_leg_height, next_x, next_y))
+                Control_Fault("Foot PID invalid");
+            LegIK_Result status = LEG_IK_ARGUMENT_ERROR;
+            for (unsigned retry = 0; retry < 6u; ++retry) {
+                status = Leg_SetFootPositions(next_x, next_y);
+                if (status == LEG_IK_OK) break;
+                if (status == LEG_IK_ARGUMENT_ERROR || status == LEG_IK_SERVO_ERROR)
+                    Control_Fault("Foot command invalid");
+                /* 几何/步长边界：本步减半重试，绝不强行输出非法舵机角。 */
+                for (unsigned i = 0; i < 2; ++i) {
+                    next_x[i] = (current_leg_x[i] + next_x[i]) * 0.5f;
+                    next_y[i] = (current_leg_height[i] + next_y[i]) * 0.5f;
+                }
             }
+            if (status == LEG_IK_OK) {
+                Foot_PID = next_pid; /* 只有执行成功才提交PID历史和指令位置。 */
+                for (unsigned i = 0; i < 2; ++i) {
+                    current_leg_x[i] = next_x[i];
+                    current_leg_height[i] = next_y[i];
+                }
+            } else printf("Foot position rejected: %d\n", (int)status);
         }
     }
 }

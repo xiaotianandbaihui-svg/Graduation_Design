@@ -872,7 +872,7 @@ I (.\Library\misc.h)(0x6ADC0943)
 I (Hardware\OLED_Font.h)(0x6ADC0943)
 F (.\Hardware\OLED.h)(0x6ADC0943)()
 F (.\Hardware\OLED_Font.h)(0x6ADC0943)()
-F (.\Hardware\Serial.c)(0x6AF15932)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\serial.o --omf_browse .\objects\serial.crf --depend .\objects\serial.d)
+F (.\Hardware\Serial.c)(0x6AF45CED)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\serial.o --omf_browse .\objects\serial.crf --depend .\objects\serial.d)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
 I (.\Start\core_cm3.h)(0x6ADC0943)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
@@ -904,16 +904,18 @@ I (.\Library\misc.h)(0x6ADC0943)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdio.h)(0x5CEB79E2)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdarg.h)(0x5CEB79E4)
 F (.\Hardware\Serial.h)(0x6ADC0943)()
-F (.\Hardware\current_loop.c)(0x6AF1AB64)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\current_loop.o --omf_browse .\objects\current_loop.crf --depend .\objects\current_loop.d)
+F (.\Hardware\current_loop.c)(0x6AFC5730)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\current_loop.o --omf_browse .\objects\current_loop.crf --depend .\objects\current_loop.d)
 I (Hardware\current_loop.h)(0x6AE00D51)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\math.h)(0x5CEB79D6)
+I (Hardware\foc_math.h)(0x6AFC5730)
+I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
 F (.\Hardware\current_loop.h)(0x6AE00D51)()
-F (.\Hardware\motor_current.c)(0x6AF2BD0B)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\motor_current.o --omf_browse .\objects\motor_current.crf --depend .\objects\motor_current.d)
-I (Hardware\motor_current.h)(0x6AF1C533)
+F (.\Hardware\motor_current.c)(0x6AFC5730)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\motor_current.o --omf_browse .\objects\motor_current.crf --depend .\objects\motor_current.d)
+I (Hardware\motor_current.h)(0x6AFC5730)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
 I (Hardware\current_loop.h)(0x6AE00D51)
-I (Hardware\current_sense.h)(0x6AF1BEEA)
-I (Hardware\svpwm.h)(0x6AF16DDD)
+I (Hardware\current_sense.h)(0x6AFC5730)
+I (Hardware\svpwm.h)(0x6AFC5730)
 I (.\Library\stm32f10x_gpio.h)(0x6ADC0943)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
 I (.\Start\core_cm3.h)(0x6ADC0943)
@@ -941,15 +943,17 @@ I (.\Library\stm32f10x_tim.h)(0x6ADC0943)
 I (.\Library\stm32f10x_usart.h)(0x6ADC0943)
 I (.\Library\stm32f10x_wwdg.h)(0x6ADC0943)
 I (.\Library\misc.h)(0x6ADC0943)
-I (Hardware\tle5012b.h)(0x6AF19BAC)
+I (Hardware\tle5012b.h)(0x6AFC5730)
 I (Hardware\cycle_counter.h)(0x6ADE06EA)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\math.h)(0x5CEB79D6)
+I (Hardware\foc_math.h)(0x6AFC5730)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdio.h)(0x5CEB79E2)
 F (.\Hardware\cycle_counter.h)(0x6ADE06EA)()
-F (.\Hardware\motor_current.h)(0x6AF1C533)()
-F (.\Hardware\current_sense.c)(0x6AF1C648)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\current_sense.o --omf_browse .\objects\current_sense.crf --depend .\objects\current_sense.d)
-I (Hardware\current_sense.h)(0x6AF1BEEA)
+F (.\Hardware\motor_current.h)(0x6AFC5730)()
+F (.\Hardware\current_sense.c)(0x6AFC5730)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\current_sense.o --omf_browse .\objects\current_sense.crf --depend .\objects\current_sense.d)
+I (Hardware\current_sense.h)(0x6AFC5730)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
+I (Hardware\motor_current.h)(0x6AFC5730)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
 I (.\Start\core_cm3.h)(0x6ADC0943)
 I (.\Start\system_stm32f10x.h)(0x6ADC0943)
@@ -978,10 +982,11 @@ I (.\Library\stm32f10x_usart.h)(0x6ADC0943)
 I (.\Library\stm32f10x_wwdg.h)(0x6ADC0943)
 I (.\Library\misc.h)(0x6ADC0943)
 I (Hardware\cycle_counter.h)(0x6ADE06EA)
+I (Hardware\svpwm.h)(0x6AFC5730)
 I (.\System\Delay.h)(0x6ADC0943)
-F (.\Hardware\current_sense.h)(0x6AF1BEEA)()
-F (.\Hardware\svpwm.c)(0x6AF1B7DC)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\svpwm.o --omf_browse .\objects\svpwm.crf --depend .\objects\svpwm.d)
-I (Hardware\svpwm.h)(0x6AF16DDD)
+F (.\Hardware\current_sense.h)(0x6AFC5730)()
+F (.\Hardware\svpwm.c)(0x6AFC5730)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\svpwm.o --omf_browse .\objects\svpwm.crf --depend .\objects\svpwm.d)
+I (Hardware\svpwm.h)(0x6AFC5730)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
 I (.\Library\stm32f10x_gpio.h)(0x6ADC0943)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
@@ -1010,14 +1015,17 @@ I (.\Library\stm32f10x_tim.h)(0x6ADC0943)
 I (.\Library\stm32f10x_usart.h)(0x6ADC0943)
 I (.\Library\stm32f10x_wwdg.h)(0x6ADC0943)
 I (.\Library\misc.h)(0x6ADC0943)
-I (Hardware\tle5012b.h)(0x6AF19BAC)
+I (Hardware\tle5012b.h)(0x6AFC5730)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\math.h)(0x5CEB79D6)
+I (Hardware\cycle_counter.h)(0x6ADE06EA)
+I (Hardware\foc_math.h)(0x6AFC5730)
 I (.\System\Delay.h)(0x6ADC0943)
-I (Hardware\current_sense.h)(0x6AF1BEEA)
+I (Hardware\current_sense.h)(0x6AFC5730)
+I (Hardware\motor_current.h)(0x6AFC5730)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdio.h)(0x5CEB79E2)
-F (.\Hardware\svpwm.h)(0x6AF16DDD)()
-F (.\Hardware\tle5012b.c)(0x6AF19BAC)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\tle5012b.o --omf_browse .\objects\tle5012b.crf --depend .\objects\tle5012b.d)
-I (Hardware\tle5012b.h)(0x6AF19BAC)
+F (.\Hardware\svpwm.h)(0x6AFC5730)()
+F (.\Hardware\tle5012b.c)(0x6AFC5730)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\tle5012b.o --omf_browse .\objects\tle5012b.crf --depend .\objects\tle5012b.d)
+I (Hardware\tle5012b.h)(0x6AFC5730)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
 I (.\Start\core_cm3.h)(0x6ADC0943)
@@ -1048,13 +1056,13 @@ I (.\Library\stm32f10x_wwdg.h)(0x6ADC0943)
 I (.\Library\misc.h)(0x6ADC0943)
 I (.\System\Delay.h)(0x6ADC0943)
 I (Hardware\cycle_counter.h)(0x6ADE06EA)
-F (.\Hardware\tle5012b.h)(0x6AF19BAC)()
-F (.\Hardware\balance_pid.c)(0x6ADC0C0D)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\balance_pid.o --omf_browse .\objects\balance_pid.crf --depend .\objects\balance_pid.d)
-I (Hardware\balance_pid.h)(0x6ADC0C0D)
+F (.\Hardware\tle5012b.h)(0x6AFC5730)()
+F (.\Hardware\balance_pid.c)(0x6AF45CED)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\balance_pid.o --omf_browse .\objects\balance_pid.crf --depend .\objects\balance_pid.d)
+I (Hardware\balance_pid.h)(0x6AF45CED)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\math.h)(0x5CEB79D6)
-I (Hardware\tle5012b.h)(0x6AF19BAC)
-I (Hardware\svpwm.h)(0x6AF16DDD)
+I (Hardware\tle5012b.h)(0x6AFC5730)
+I (Hardware\svpwm.h)(0x6AFC5730)
 I (.\Library\stm32f10x_gpio.h)(0x6ADC0943)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
 I (.\Start\core_cm3.h)(0x6ADC0943)
@@ -1082,7 +1090,7 @@ I (.\Library\stm32f10x_tim.h)(0x6ADC0943)
 I (.\Library\stm32f10x_usart.h)(0x6ADC0943)
 I (.\Library\stm32f10x_wwdg.h)(0x6ADC0943)
 I (.\Library\misc.h)(0x6ADC0943)
-F (.\Hardware\balance_pid.h)(0x6ADC0C0D)()
+F (.\Hardware\balance_pid.h)(0x6AF45CED)()
 F (.\Hardware\can_pitch.c)(0x6ADC52D0)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\can_pitch.o --omf_browse .\objects\can_pitch.crf --depend .\objects\can_pitch.d)
 I (Hardware\can_pitch.h)(0x6AE0AAD8)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
@@ -1115,7 +1123,7 @@ I (.\Library\stm32f10x_wwdg.h)(0x6ADC0943)
 I (.\Library\misc.h)(0x6ADC0943)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\math.h)(0x5CEB79D6)
 F (.\Hardware\can_pitch.h)(0x6AE0AAD8)()
-F (.\User\main.c)(0x6AF27B72)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
+F (.\User\main.c)(0x6AFC0FDD)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
 I (.\Start\core_cm3.h)(0x6ADC0943)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdint.h)(0x5CEB79E2)
@@ -1148,14 +1156,14 @@ I (.\System\Delay.h)(0x6ADC0943)
 I (.\Hardware\OLED.h)(0x6ADC0943)
 I (.\Hardware\Serial.h)(0x6ADC0943)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdio.h)(0x5CEB79E2)
-I (.\Hardware\svpwm.h)(0x6AF16DDD)
-I (.\Hardware\motor_current.h)(0x6AF1C533)
-I (.\Hardware\tle5012b.h)(0x6AF19BAC)
-I (.\Hardware\balance_pid.h)(0x6ADC0C0D)
+I (.\Hardware\svpwm.h)(0x6AFC5730)
+I (.\Hardware\motor_current.h)(0x6AFC5730)
+I (.\Hardware\tle5012b.h)(0x6AFC5730)
+I (.\Hardware\balance_pid.h)(0x6AF45CED)
 I (D:\My_Keil\Keil_v5\ARM\ARMCC\include\stdlib.h)(0x5CEB79E2)
 I (.\Hardware\can_pitch.h)(0x6AE0AAD8)
 F (.\User\stm32f10x_conf.h)(0x6ADC0943)()
-F (.\User\stm32f10x_it.c)(0x6ADC0943)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\stm32f10x_it.o --omf_browse .\objects\stm32f10x_it.crf --depend .\objects\stm32f10x_it.d)
+F (.\User\stm32f10x_it.c)(0x6AF45CED)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\Start -I .\Library -I .\User -I .\System -I .\Hardware --no-multibyte-chars-ID:\My_Keil\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.1\Device\Include-D__UVISION_VERSION="539" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\stm32f10x_it.o --omf_browse .\objects\stm32f10x_it.crf --depend .\objects\stm32f10x_it.d)
 I (User\stm32f10x_it.h)(0x6ADC0943)
 I (.\Start\stm32f10x.h)(0x6ADC0943)
 I (.\Start\core_cm3.h)(0x6ADC0943)

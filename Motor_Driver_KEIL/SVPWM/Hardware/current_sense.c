@@ -1,4 +1,5 @@
 #include "current_sense.h"
+#include "motor_current.h"
 #include "stm32f10x.h"
 #include "cycle_counter.h"
 #include "stm32f10x_adc.h"
@@ -22,8 +23,10 @@ static int DriverActive(void)/*这边主要就是确认那两个DRV8323是否正
 {
     return GPIO_ReadOutputDataBit(GPIOA, GPIO_Pin_0) == Bit_SET &&/*已经使能，对应EN*/
            GPIO_ReadOutputDataBit(GPIOB, GPIO_Pin_4) == Bit_RESET &&/*这个引脚是CAL，用于DRV8323的校准，低电平表示当前未请求校准*/
-           GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_8) == Bit_SET &&/*对应DRV8323芯片的nFAULT*/
-           GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_5) == Bit_SET;/*对应DRV8323芯片的nFAULT*/
+           /* 运行期nFAULT由TIM1连续10拍确认；EN/CAL始终即时检查。 */
+           (MotorCurrent_GetStatus() == MOTOR_CURRENT_RUNNING ||
+            (GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_8) == Bit_SET &&
+             GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_5) == Bit_SET));
 }
 
 static int Fail(void)
@@ -123,7 +126,7 @@ int CurrentSense_Init(void)
     ready = 0u;
     /* 只在驱动初始化的高阻阶段调用；不替调用方切换电机输出状态。 */
     if (!DriverActive() ||
-        (GPIO_ReadOutputData(GPIOB) & (GPIO_Pin_12 | GPIO_Pin_11 | GPIO_Pin_10 |
+        (GPIO_ReadOutputData(GPIOB) & (GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 |
                                      GPIO_Pin_6 | GPIO_Pin_3)) != 0u ||
         GPIO_ReadOutputDataBit(GPIOA, GPIO_Pin_15) != Bit_RESET) return 0;
 
@@ -157,7 +160,8 @@ int CurrentSense_Init(void)
     ADC_InjectedChannelConfig(ADC2, ADC_Channel_6, 1u, ADC_SampleTime_28Cycles5);
     ADC_InjectedChannelConfig(ADC1, ADC_Channel_7, 2u, ADC_SampleTime_28Cycles5);
     ADC_InjectedChannelConfig(ADC2, ADC_Channel_8, 2u, ADC_SampleTime_28Cycles5);
-    ADC_ExternalTrigInjectedConvConfig(ADC1, ADC_ExternalTrigInjecConv_None);/*这里虽然是先配置为了软件触发，但是后面会改的QAQ*/
+    ADC_ExternalTrigInjectedConvConfig(ADC1, ADC_ExternalTrigInjecConv_None);/*这里有个点就是ADC的外部触发通路和软件触发通路和另一个ADC传来的触发信号是独立的三条通路，很可能是通过一个门(我猜的，但是
+    实验现象表明大概率也就是这样的)，这里用不到外部触发，所以关掉了*/
     ADC_ExternalTrigInjectedConvConfig(ADC2, ADC_ExternalTrigInjecConv_None);
     ADC_ExternalTrigInjectedConvCmd(ADC2, ENABLE);/*这里不调用ADC1，把外部触发使能是因为：后面触发转化调用函数ADC_SoftwareStartInjectedConvCmd(ADC1, ENABLE)的时候
     这个函数自带使能外部触发的效果，一次性设置触发使能+触发转化 */

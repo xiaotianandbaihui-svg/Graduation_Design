@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 #define Speed_limit  1000.0f /*限制不超过1000rpm，理论最大值是6000rpm*/
+/* 车体真实直立Pitch基准，只用于倾倒判断，不随速度环目标改变。 */
+#define BALANCE_UPRIGHT_PITCH_DEG 0.0f
 #define Output_limit 1000.0f /*输出力矩比例分子的限幅*/
 
 /* 固定周期PID：时间因子并入参数，不再传dt。

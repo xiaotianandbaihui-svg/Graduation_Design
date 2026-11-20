@@ -1,6 +1,7 @@
 .\objects\current_sense.o: Hardware\current_sense.c
 .\objects\current_sense.o: Hardware\current_sense.h
 .\objects\current_sense.o: D:\My_Keil\Keil_v5\ARM\ARMCC\Bin\..\include\stdint.h
+.\objects\current_sense.o: Hardware\motor_current.h
 .\objects\current_sense.o: .\Start\stm32f10x.h
 .\objects\current_sense.o: .\Start\core_cm3.h
 .\objects\current_sense.o: .\Start\system_stm32f10x.h
@@ -30,4 +31,5 @@
 .\objects\current_sense.o: .\Library\stm32f10x_wwdg.h
 .\objects\current_sense.o: .\Library\misc.h
 .\objects\current_sense.o: Hardware\cycle_counter.h
+.\objects\current_sense.o: Hardware\svpwm.h
 .\objects\current_sense.o: .\System\Delay.h

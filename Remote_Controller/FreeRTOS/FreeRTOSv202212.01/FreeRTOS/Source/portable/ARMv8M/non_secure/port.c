@@ -1085,7 +1085,7 @@ BaseType_t xPortStartScheduler( void ) /* PRIVILEGED_FUNCTION */
     vPortSetupTimerInterrupt();
 
     /* Initialize the critical nesting count ready for the first task. */
-    ulCriticalNesting = 0;
+    ulCriticalNesting = 0;/*临界区的嵌套操作*/
 
     /* Start the first task. */
     vStartFirstTask();

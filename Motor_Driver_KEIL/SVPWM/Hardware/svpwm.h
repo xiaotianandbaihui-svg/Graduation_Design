@@ -25,7 +25,7 @@ int8_t SVPWM_GetEncoderSign(uint8_t id);
  * id        0（电机1）               1（电机2）
  * INHA/B/C  PA1/PA2/PA3              PB7/PB8/PB9
  *           TIM2_CH2/3/4             TIM4_CH2/3/4
- * INLA/B/C  PB12/PB11/PB10           PB6/PB3/PA15
+ * INLA/B/C  PB1/PB10/PB11            PA15/PB3/PB6
  * nFAULT    PA8                     PB5
  * ENABLE    PA0，两片共用，板上10kΩ下拉
  * CAL       PB4，两片共用，正常运行保持低

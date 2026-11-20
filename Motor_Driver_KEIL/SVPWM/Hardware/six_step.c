@@ -16,11 +16,11 @@ extern void Delay_us(uint32_t us);
 /* 直接使用标准库，不另设motor_port层。 */
 static TIM_TypeDef * const pwm_timer[2] = {TIM2, TIM4};
 static GPIO_TypeDef * const low_port[2][3] = {
-    {GPIOB, GPIOB, GPIOB}, {GPIOB, GPIOB, GPIOA}
+    {GPIOB, GPIOB, GPIOB}, {GPIOA, GPIOB, GPIOB}
 };
 static const uint16_t low_pin[2][3] = {
-    {GPIO_Pin_12, GPIO_Pin_11, GPIO_Pin_10},
-    {GPIO_Pin_6, GPIO_Pin_3, GPIO_Pin_15}
+    {GPIO_Pin_1, GPIO_Pin_10, GPIO_Pin_11},
+    {GPIO_Pin_15, GPIO_Pin_3, GPIO_Pin_6}
 };
 static const uint16_t pwm_channel[3] = {
     TIM_Channel_2, TIM_Channel_3, TIM_Channel_4
@@ -189,11 +189,11 @@ SixStep_Result SixStep_Init(void)
 
     GPIO_ResetBits(GPIOA, GPIO_Pin_1 | GPIO_Pin_2 | GPIO_Pin_3 | GPIO_Pin_15);
     GPIO_ResetBits(GPIOB, GPIO_Pin_3 | GPIO_Pin_7 | GPIO_Pin_8 | GPIO_Pin_9 |
-                         GPIO_Pin_12 | GPIO_Pin_11 | GPIO_Pin_10 | GPIO_Pin_6);
+                         GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 | GPIO_Pin_6);
     GPIO_Mode(GPIOA, GPIO_Pin_1 | GPIO_Pin_2 | GPIO_Pin_3 | GPIO_Pin_15,
               GPIO_Mode_Out_PP);
     GPIO_Mode(GPIOB, GPIO_Pin_3 | GPIO_Pin_7 | GPIO_Pin_8 | GPIO_Pin_9 |
-                    GPIO_Pin_12 | GPIO_Pin_11 | GPIO_Pin_10 | GPIO_Pin_6,
+                    GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 | GPIO_Pin_6,
               GPIO_Mode_Out_PP);
     GPIO_Mode(GPIOA, GPIO_Pin_8, GPIO_Mode_IPU);
     GPIO_Mode(GPIOB, GPIO_Pin_5, GPIO_Mode_IPU);

@@ -9,13 +9,14 @@
 #define SPI_WAIT_LIMIT 10000u
 
 static TLE_Result last_result[2];
+static uint16_t last_safety[2]; /* 初始化写配置时辨别暂时的配置CRC状态；运行期检查不变。 */
 
 TLE_Result TLE5012B_GetLastResult(uint8_t id)
 {
     return id < 2u ? last_result[id] : TLE_ARGUMENT_ERROR;
 }
 
-/* 两颗编码器共用SPI2；PA4/PB1分别片选，未选中时保持高。 */
+/* 两颗编码器共用SPI2；PA4/PB12分别片选，未选中时保持高。 */
 void TLE5012B_BusInit(void)
 {
     GPIO_InitTypeDef gpio;
@@ -27,12 +28,12 @@ void TLE5012B_BusInit(void)
                           RCC_APB2Periph_AFIO, ENABLE);
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_SPI2, ENABLE);
     GPIO_SetBits(GPIOA, GPIO_Pin_4);
-    GPIO_SetBits(GPIOB, GPIO_Pin_1);
+    GPIO_SetBits(GPIOB, GPIO_Pin_12);
     gpio.GPIO_Speed = GPIO_Speed_50MHz;
     gpio.GPIO_Mode = GPIO_Mode_Out_PP;
     gpio.GPIO_Pin = GPIO_Pin_4;
     GPIO_Init(GPIOA, &gpio);
-    gpio.GPIO_Pin = GPIO_Pin_1;
+    gpio.GPIO_Pin = GPIO_Pin_12;
     GPIO_Init(GPIOB, &gpio);
 
     gpio.GPIO_Pin = GPIO_Pin_13;
@@ -72,7 +73,7 @@ static void SSC_Gap(void)
 static void CS(uint8_t id, int high)
 {
     GPIO_TypeDef *port = id == 0u ? GPIOA : GPIOB;
-    uint16_t pin = id == 0u ? GPIO_Pin_4 : GPIO_Pin_1;
+    uint16_t pin = id == 0u ? GPIO_Pin_4 : GPIO_Pin_12;
     if (high) GPIO_SetBits(port, pin);
     else GPIO_ResetBits(port, pin);
 }
@@ -158,6 +159,7 @@ static TLE_Result Transfer(uint8_t id, uint16_t command, uint16_t *value)
     result = SPI2_Word(0xFFFFu, &safety);     /* 读、写都要接收安全字 */
     if (result != TLE_OK) goto finish;
 
+    last_safety[id] = safety;
     if (CRC8(command, data) != (uint8_t)safety) {
         result = TLE_CRC_ERROR;
         goto finish;
@@ -249,19 +251,72 @@ TLE_Result TLE5012B_ReadAngularSpeed(uint8_t id, float *deg_per_s)
                 (128.0f / (float)angle_range) * 1000000.0f / (window * period_us);
     return TLE_OK;
 }
+/* 配置CRC与SSC帧CRC算法相同，但数据范围不同：08h..0Eh两字节，
+ * 再加0Fh高字节，共15字节，按高字节先算；0Fh低字节不参与计算。
+ * 与Infineon官方regularCrcUpdate一致，保留所有其他配置/校准参数。 */
+static uint8_t ConfigCRC8(const uint16_t config[8])
+{
+    uint8_t crc = 0xFFu, i, bit, byte;
+    for (i = 0u; i < 15u; ++i) {
+        byte = (i & 1u) ? (uint8_t)config[i/2u] : (uint8_t)(config[i/2u] >> 8);
+        crc ^= byte;
+        for (bit = 0u; bit < 8u; ++bit) {
+            if (crc & 0x80u) crc = (uint8_t)((crc << 1) ^ 0x1Du);
+            else crc = (uint8_t)(crc << 1);
+        }
+    }
+    return (uint8_t)~crc;
+}
+
+/* 仅用于初始化的两次配置写入：MOD2改变后、CRC_PAR更新前，芯片可能
+ * 暂时报System error。传输CRC、应答、复位、访问错误和角度错误仍不放行。
+ * 更新完成后必须读回校验并恢复正常安全字检查，不能带着异常进入电流环。 */
+static TLE_Result WritePredictionConfig(uint8_t id, uint8_t reg, uint16_t value)
+{
+    TLE_Result result = TLE5012B_WriteReg(id, reg, value);
+    if (result == TLE_STATUS_ERROR && (last_safety[id] & 0xB000u) == 0xB000u)
+        return TLE_OK;
+    return result;
+}
+
 float angle;
 TLE_Result TLE5012B_Init(uint8_t id)
 {
-    uint16_t status, mod1, mod2;
+    uint16_t status, mod1, mod2, config[8], readback;
+    uint8_t i;
     TLE_Result result = TLE5012B_ReadReg(id, TLE_REG_STAT, &status);
     if (result != TLE_OK) return result;
     result = TLE5012B_ReadReg(id, TLE_REG_MOD1, &mod1);
     if (result != TLE_OK) return result;
     result = TLE5012B_ReadReg(id, TLE_REG_MOD2, &mod2);
     if (result != TLE_OK) return result;
-    /* 当前机械角换算要求完整360度量程（ANGRANGE=128），且DSPU未暂停。
-     * 只检查，不擅自改写模块的配置及配置区CRC。 */
-    if ((mod1 & 0x0010u) != 0u || ((mod2 & 0x7FF0u) >> 4) != 128u)
+    /* 使用内部时钟且DSPU未暂停；ANGRANGE=128保持原有360度换算。 */
+    if ((mod1 & 0x0014u) != 0u || ((mod2 & 0x7FF0u) >> 4) != 128u)
         return TLE_CONFIG_ERROR;
+
+    if ((mod2 & 0x0004u) == 0u) { /* MOD2.PREDICT；已经开启时无需重复写入。 */
+        for (i = 0u; i < 8u; ++i) {
+            result = TLE5012B_ReadReg(id, (uint8_t)(TLE_REG_MOD2+i), &config[i]);
+            if (result != TLE_OK) return result;
+        }
+        if (ConfigCRC8(config) != (uint8_t)config[7]) return TLE_CONFIG_ERROR;
+        config[0] |= 0x0004u;
+        config[7] = (uint16_t)((config[7] & 0xFF00u) | ConfigCRC8(config));
+        result = WritePredictionConfig(id, TLE_REG_MOD2, config[0]);
+        if (result != TLE_OK) return result;
+        result = WritePredictionConfig(id, TLE_REG_TCO_Y, config[7]);
+        if (result != TLE_OK) return result;
+        Delay_ms(1u); /* 仅初始化等待配置生效；最长FIR周期约171us。 */
+        result = TLE5012B_ReadReg(id, TLE_REG_STAT, &status); /* 清两次写之间的历史CRC状态 */
+        if (result != TLE_OK) return result;
+        /* 只允许历史S_FUSE(bit3)；其他错误不因初始化配置而被掩盖。
+         * 排除保留bit8、SNR及RDST；后续读回/读角度仍严格检查安全字。 */
+        if (status & 0x1EF7u) return TLE_STATUS_ERROR;
+        for (i = 0u; i < 8u; ++i) {
+            result = TLE5012B_ReadReg(id, (uint8_t)(TLE_REG_MOD2+i), &readback);
+            if (result != TLE_OK) return result;
+            if (readback != config[i]) return TLE_CONFIG_ERROR;
+        }
+    }
     return TLE5012B_ReadAngle(id, &angle);
 }

@@ -55,6 +55,9 @@ void NMI_Handler(void)
   */
 void HardFault_Handler(void)
 {
+  /* 直接关闭两颗DRV；异常优先级下不能依赖电流环/CAN超时中断。 */
+  GPIOA->BRR = GPIO_Pin_0 | GPIO_Pin_15;
+  GPIOB->BRR = GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 | GPIO_Pin_6 | GPIO_Pin_3;
   /* Go to infinite loop when Hard Fault exception occurs */
   while (1)
   {
@@ -68,6 +71,9 @@ void HardFault_Handler(void)
   */
 void MemManage_Handler(void)
 {
+  /* 直接关闭两颗DRV；异常优先级下不能依赖电流环/CAN超时中断。 */
+  GPIOA->BRR = GPIO_Pin_0 | GPIO_Pin_15;
+  GPIOB->BRR = GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 | GPIO_Pin_6 | GPIO_Pin_3;
   /* Go to infinite loop when Memory Manage exception occurs */
   while (1)
   {
@@ -81,6 +87,9 @@ void MemManage_Handler(void)
   */
 void BusFault_Handler(void)
 {
+  /* 直接关闭两颗DRV；异常优先级下不能依赖电流环/CAN超时中断。 */
+  GPIOA->BRR = GPIO_Pin_0 | GPIO_Pin_15;
+  GPIOB->BRR = GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 | GPIO_Pin_6 | GPIO_Pin_3;
   /* Go to infinite loop when Bus Fault exception occurs */
   while (1)
   {
@@ -94,6 +103,9 @@ void BusFault_Handler(void)
   */
 void UsageFault_Handler(void)
 {
+  /* 直接关闭两颗DRV；异常优先级下不能依赖电流环/CAN超时中断。 */
+  GPIOA->BRR = GPIO_Pin_0 | GPIO_Pin_15;
+  GPIOB->BRR = GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 | GPIO_Pin_6 | GPIO_Pin_3;
   /* Go to infinite loop when Usage Fault exception occurs */
   while (1)
   {

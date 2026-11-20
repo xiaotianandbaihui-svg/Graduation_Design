@@ -529,7 +529,7 @@ static void prvInitialiseNewQueue( const UBaseType_t uxQueueLength,
 
     #if ( configUSE_QUEUE_SETS == 1 )
     {
-        pxNewQueue->pxQueueSetContainer = NULL;
+        pxNewQueue->pxQueueSetContainer = NULL;/*ä¹Ÿå°±æ˜¯è¯´ï¼Œç°åœ¨è¿™ä¸ªé˜Ÿåˆ—ä¸å±äºä»»ä½•é˜Ÿåˆ—é›†*/
     }
     #endif /* configUSE_QUEUE_SETS */
 
@@ -865,13 +865,13 @@ BaseType_t xQueueGenericSend( QueueHandle_t xQueue,
             {
                 traceQUEUE_SEND( pxQueue );
 
-                #if ( configUSE_QUEUE_SETS == 1 )/*ÌØ±ğ×¢Òâ£¬¶ÓÁĞ¼¯²»»á±»¸²¸Ç£¬µ«ÊÇÂúÁËÖ®ºó£¬ĞÂµÄÍ¨ÖªÊı¾İ»á´óÁ¿¶ªÊ§*/
+                #if ( configUSE_QUEUE_SETS == 1 )/*ï¿½Ø±ï¿½×¢ï¿½â£¬ï¿½ï¿½ï¿½Ğ¼ï¿½ï¿½ï¿½ï¿½á±»ï¿½ï¿½ï¿½Ç£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö®ï¿½ï¿½ï¿½Âµï¿½Í¨Öªï¿½ï¿½ï¿½İ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê§*/
                 {
                     const UBaseType_t uxPreviousMessagesWaiting = pxQueue->uxMessagesWaiting;
 
                     xYieldRequired = prvCopyDataToQueue( pxQueue, pvItemToQueue, xCopyPosition );
 
-                    if( pxQueue->pxQueueSetContainer != NULL )
+                    if( pxQueue->pxQueueSetContainer != NULL )/*åˆ¤æ–­å‘é€ä¿¡æ¯åˆ°çš„é˜Ÿåˆ—æ˜¯ä¸æ˜¯å±äºæŸä¸ªé˜Ÿåˆ—é›†*/
                     {
                         if( ( xCopyPosition == queueOVERWRITE ) && ( uxPreviousMessagesWaiting != ( UBaseType_t ) 0 ) )
                         {

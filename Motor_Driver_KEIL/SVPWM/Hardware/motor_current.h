@@ -4,14 +4,14 @@
 #include <stdint.h>
 
 /* 板5正式电流驱动：20kHz PWM，TIM1固定周期运行双电机d/q PI。
- * Cortex-M3无FPU，当前用1kHz；提频前实测MotorCurrent_LastStepUs()，
+ * Cortex-M3无FPU；提频前实测MotorCurrent_LastStepUs()，
  * 一拍包含两轮SPI、等待PWM同步ADC及PI，超时会停止两轮。
  * 电流环运行时，主循环不可再直接读SPI编码器/ADC或调用电压驱动接口。 */
-#define MOTOR_CURRENT_HZ                 1000u /*这里是电流环运行的频率*/
-#define MOTOR_CURRENT_BUS_VOLTAGE_V      12.6f /* 实际母线电压，当前无母线ADC，按实测值填写！不是输出电压限幅；裕量用VOLTAGE_RATIO设置。 */
-#define MOTOR_CURRENT_LIMIT_A            6.0f  /* ±1000指令对应的Iq幅值；初次调试先小电流 */
-#define MOTOR_CURRENT_TRIP_A             12.0f /* 任一相达到此值即软件停机；不是硬件瞬时保护。这个电流也就是电机的堵转电流，硬件的nFault检测电流是超过12A的，那个在
-更大的电流下或许有用，但是此处，软件停机是更加有用的 */
+#define MOTOR_CURRENT_HZ                 1250u /*这里是电流环运行的频率*/
+#define MOTOR_CURRENT_BUS_VOLTAGE_V      12.4f /* 估计值！当前板上无母线ADC，按实测电压填写，我这边为了有裕量，就写12V，但是满电应该是12.6V的 */
+#define MOTOR_CURRENT_LIMIT_A            3.0f  /* ±1000指令对应的Iq幅值；初次调试先小电流 */
+#define MOTOR_CURRENT_TRIP_A             12.0f /* 软件相电流阈值：任一相连续10拍达到此值才停机。
+ * DRV硬件保护阈值由硬件配置决定；nFAULT还可能报告欠压、栅极故障或过温。 */
 #define MOTOR_CURRENT_COMMAND_TIMEOUT_MS 100u  /* 连续无新外环指令则停机；跳跃停环后不计时 */
 #define MOTOR_CURRENT_SAMPLE_GUARD_US     2u    /* 两侧稳定余量：含死区/CSA/外部RC，需实测 ，但我也懒得测了，我直接蒙：1~2us，这已经是一个很长的时间了，*/
 
@@ -23,14 +23,22 @@
 /*------------------------------------------------------------------------------------------------*/
 /*------------------------- 这里就是电流环的PI(D)参数了，调参在此处(开始)----------------------------*/
 /*------------------------------------------------------------------------------------------------*/
-/* 必须按电机整定，0表示尚未填写，Start拒绝两轴中任一轴的P/I均为0。
- * Kp单位V/A，Ki单位V/(A*s)；初始化时合并Ki*Ts，运行时不再重复乘Ts。
- * 此处是两轮共用初值；两电机不同时可在MotorCurrent_Init分别传入配置。 */
+/* 两台电机分别设置d/q轴PI；M1对应SHA1/SHB1/SHC1，M2对应SHA2/SHB2/SHC2。
+ * Kp单位V/A，Ki单位V/(A*s)；初始化自动计算Ki/MOTOR_CURRENT_HZ。
+ * 两组先保留拆分前的数值，后续独立整定；电流上限、频率仍共用。
+ * Ki=0为纯P控制；任一轴Kp和Ki同时为0时，Start拒绝启动。 */
 
-#define MOTOR_CURRENT_KP_D               0.063f
-#define MOTOR_CURRENT_KI_D               100.0f
-#define MOTOR_CURRENT_KP_Q               0.063f
-#define MOTOR_CURRENT_KI_Q               157.0f
+/* 电机1：独立增益、独立积分状态。 */
+#define MOTOR_CURRENT_M1_KP_D            0.20f
+#define MOTOR_CURRENT_M1_KI_D            0.5625f
+#define MOTOR_CURRENT_M1_KP_Q            0.20f
+#define MOTOR_CURRENT_M1_KI_Q            1.0f
+
+/* 电机2：独立增益、独立积分状态。 */
+#define MOTOR_CURRENT_M2_KP_D            0.20f
+#define MOTOR_CURRENT_M2_KI_D            1.0f
+#define MOTOR_CURRENT_M2_KP_Q            0.20f
+#define MOTOR_CURRENT_M2_KI_Q            1.0f
 /*------------------------------------------------------------------------------------------------*/
 /*------------------------- 这里就是电流环的PI(D)参数了，调参在此处(结束)----------------------------*/
 /*------------------------------------------------------------------------------------------------*/
@@ -46,7 +54,8 @@ typedef enum {
     MOTOR_CURRENT_OVERCURRENT = -4,
     MOTOR_CURRENT_CONTROL_ERROR = -5,
     MOTOR_CURRENT_OVERRUN = -6,
-    MOTOR_CURRENT_COMMAND_TIMEOUT = -7
+    MOTOR_CURRENT_COMMAND_TIMEOUT = -7,
+    MOTOR_CURRENT_DRIVER_FAULT = -8 /* 任一DRV的nFAULT连续10个电流环周期为低 */
 } MotorCurrent_Status;
 
 /* Motor_init成功后调用Init一次。Start清旧目标/积分并开启定时中断；
@@ -56,6 +65,7 @@ int MotorCurrent_Start(void);
 void MotorCurrent_Stop(void);
 MotorCurrent_Status MotorCurrent_GetStatus(void);
 uint32_t MotorCurrent_LastStepUs(void);
+void MotorCurrent_PrintFault(void); /* Existing fault diagnostic; call after stopping. */
 
 /* command为[-1000,1000]，正方向沿该轮电角度增加方向，先在main乘安装极性。
  * 保留原外环接口，但幅值现在代表Iq比例而非电压调制比；外环增益需要重调。
@@ -65,8 +75,6 @@ int MotorCurrent_SetCommand(int16_t left, int16_t right);
 /* 返回电角度正方向的机械rpm缓存；不访问SPI。 */
 int MotorCurrent_ReadSpeed(float *left_rpm, float *right_rpm);
 
-void print(void);
-/* 故障停机后由主循环调用；打印保留的失败步骤、采样值和底层错误。 */
-void MotorCurrent_PrintFault(void);
+void print(void);/*打印电流环的两轮电流值*/
 
 #endif

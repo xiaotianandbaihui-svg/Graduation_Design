@@ -100,6 +100,8 @@ int FootPID_Update(FootPID *p, float roll_deg, const float wheel_rpm[2],
 
 void SpeedPID_Init(PID *p);/*供电机驱动使用*/
 
+/* CAN原始轮速统一为车体前进方向，再求平均；供速度环和遥测共用。 */
+float WheelSpeed_ForwardMean(const float wheel_rpm[2]);
 int SpeedPID_Update(PID *p, float target_rpm,
                     const float wheel_rpm[2], float *target_pitch);
 

@@ -69,10 +69,10 @@ void imu963ra_gpio_init(void)
     gpio.GPIO_Mode = GPIO_Mode_AF_PP;
     GPIO_Init(IMU963RA_SCK_PORT, &gpio);
     gpio.GPIO_Pin = IMU963RA_SDI_PIN;
-    GPIO_Init(MIU963RA_SDI_PORT, &gpio);
+    GPIO_Init(IMU963RA_SDI_PORT, &gpio);
     gpio.GPIO_Pin = IMU963RA_SDO_PIN;
     gpio.GPIO_Mode = GPIO_Mode_IN_FLOATING;
-    GPIO_Init(MIU963RA_SDO_PORT, &gpio);
+    GPIO_Init(IMU963RA_SDO_PORT, &gpio);
 }
 
 void imu963ra_spi_init(void)
@@ -457,7 +457,7 @@ void imu963ra_get_mag (void)
 // ʹ��ʾ��     imu963ra_init();
 // ��ע��Ϣ
 //-------------------------------------------------------------------------------------------------------------------
-uint8_t imu963ra_init (void)
+static uint8_t imu963ra_init_mode (uint8_t use_mag)
 {
     uint8_t return_state = 0;
     Delay_ms(10);                                                        // �ϵ���ʱ
@@ -579,6 +579,11 @@ uint8_t imu963ra_init (void)
         imu963ra_write_acc_gyro_register(IMU963RA_CTRL7_G, 0x00);                   // ���������Ǹ�����ģʽ �رո�ͨ�˲�
         imu963ra_write_acc_gyro_register(IMU963RA_CTRL9_XL, 0x01);                  // �ر�I3C�ӿ�
 
+        if (!use_mag) {
+            return_state = imu963ra_spi_error ? 1u : 0u;
+            break; /* Formal mode does not depend on the magnetometer. */
+        }
+
         imu963ra_write_acc_gyro_register(IMU963RA_FUNC_CFG_ACCESS, 0x40);           // ����HUB�Ĵ������� �������õشż�
         imu963ra_write_acc_gyro_register(IMU963RA_MASTER_CONFIG, 0x80);             // ��λI2C����
         Delay_ms(2);                             
@@ -631,4 +636,14 @@ uint8_t imu963ra_init (void)
         Delay_ms(20);                                                    // �ȴ������ƻ�ȡ����
     }while(0);
     return return_state;
+}
+
+uint8_t imu963ra_init(void)
+{
+    return imu963ra_init_mode(1u);
+}
+
+uint8_t imu963ra_init_6axis(void)
+{
+    return imu963ra_init_mode(0u);
 }

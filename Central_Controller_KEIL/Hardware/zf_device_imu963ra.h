@@ -130,6 +130,8 @@ void imu963ra_gpio_init(void);
 void imu963ra_spi_init(void);
 extern uint8_t imu963ra_spi_error;
 
+/* Accelerometer + gyro only; 0=success, 1=failure. No magnetometer access. */
+uint8_t imu963ra_init_6axis(void);
 void    imu963ra_get_acc            (void);                                     // ��ȡ IMU963RA ���ٶȼ�����
 void    imu963ra_get_gyro           (void);                                     // ��ȡ IMU963RA ����������
 void    imu963ra_get_mag            (void);                                     // ��ȡ IMU963RA ����������

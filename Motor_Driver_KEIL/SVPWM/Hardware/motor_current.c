@@ -17,6 +17,7 @@ static uint32_t previous_tick[2], cpu_hz, period_cycles, last_entry;/*这几个�
 static volatile uint32_t last_cycles, command_age;
 /* 每台电机独立计数；1kHz下连续10个样本约需9~10ms确认。 */
 static uint8_t overcurrent_count[2];
+static uint8_t nfault_count[2]; /* 两路独立；每个电流环周期计一次，正常电平清零。 */
 
 /* 只保留当前步骤及最后一帧；故障后TIM1已停，由主循环打印。 */
 static struct {
@@ -88,6 +89,7 @@ void MotorCurrent_Stop(void)
     CurrentLoop_Reset(&loops[0]); CurrentLoop_Reset(&loops[1]);/*清除电流环的全部存储的参数*/
     target_iq[0] = target_iq[1] = 0.0f;/*两轮的目标iq全部清空*/
     overcurrent_count[0] = overcurrent_count[1] = 0u;
+    nfault_count[0] = nfault_count[1] = 0u;
     command_age = 0u;/*用来记录：电流环已经连续执行了多少次，却没有收到主循环提交的新电流目标。 它是普通的软件计数变量，不是硬件寄存器。
     目的是避免主循环停止更新后，电流环一直执行旧指令。*/
     if (state >= MOTOR_CURRENT_STOPPED) state = MOTOR_CURRENT_STOPPED;/*把电机的状态标识设置为停止状态*/
@@ -117,11 +119,15 @@ int MotorCurrent_Init(void)
     NVIC_InitTypeDef irq;
     uint32_t tim_hz;
     uint8_t id;
-    CurrentLoop_Config config = {
-        MOTOR_CURRENT_KP_D, MOTOR_CURRENT_KI_D,
-        MOTOR_CURRENT_KP_Q, MOTOR_CURRENT_KI_Q,
-        1.0f / MOTOR_CURRENT_HZ, MOTOR_CURRENT_LIMIT_A,
-        MOTOR_CURRENT_VOLTAGE_RATIO
+    const CurrentLoop_Config config[2] = {
+        { MOTOR_CURRENT_M1_KP_D, MOTOR_CURRENT_M1_KI_D,
+          MOTOR_CURRENT_M1_KP_Q, MOTOR_CURRENT_M1_KI_Q,
+          1.0f / MOTOR_CURRENT_HZ, MOTOR_CURRENT_LIMIT_A,
+          MOTOR_CURRENT_VOLTAGE_RATIO },
+        { MOTOR_CURRENT_M2_KP_D, MOTOR_CURRENT_M2_KI_D,
+          MOTOR_CURRENT_M2_KP_Q, MOTOR_CURRENT_M2_KI_Q,
+          1.0f / MOTOR_CURRENT_HZ, MOTOR_CURRENT_LIMIT_A,
+          MOTOR_CURRENT_VOLTAGE_RATIO }
     };
     MotorCurrent_Stop();/*这里会让DRV芯片全部进入高阻态，不再接受PWM信号，同时清除电流环的全部存储的参数*/
     state = MOTOR_CURRENT_STOPPED;/*更新电机运行状态标识*/
@@ -148,7 +154,7 @@ int MotorCurrent_Init(void)
     CycleCounter_Enable();/*开启内核外设DWT，这算是一个计时器*/
 
     for (id = 0u; id < 2u; ++id) {
-        if (!CurrentLoop_Init(&loops[id], &config)) return Fault(MOTOR_CURRENT_CONFIG_ERROR);/*根据前面的config结构体的参数进行PI配置*/
+        if (!CurrentLoop_Init(&loops[id], &config[id])) return Fault(MOTOR_CURRENT_CONFIG_ERROR);/*根据前面的config结构体的参数进行PI配置*/
         feedback[id].bus_voltage_v = MOTOR_CURRENT_BUS_VOLTAGE_V;/*设置母线电压*/
         rpm[id] = 0.0f;/*轮速清空*/
     }
@@ -260,6 +266,17 @@ static int Step(void)
     if (++command_age > (MOTOR_CURRENT_COMMAND_TIMEOUT_MS * MOTOR_CURRENT_HZ + 999u) / 1000u)
         return Fault(MOTOR_CURRENT_COMMAND_TIMEOUT);
 
+    /* 运行期nFAULT仅在这里计数，不能按编码器/ADC/PWM接口调用次数累计。
+     * 任一路连续10拍为低才停机；1kHz时约9~10ms，硬件自身保护不受影响。 */
+    diagnostic.step = "nfault"; diagnostic.motor = 0u;
+    nfault_count[0] = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_8) == Bit_RESET ?
+                      nfault_count[0] + 1u : 0u;
+    nfault_count[1] = GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_5) == Bit_RESET ?
+                      nfault_count[1] + 1u : 0u;
+    if (nfault_count[0] >= 10u || nfault_count[1] >= 10u) {
+        diagnostic.motor = nfault_count[0] >= 10u ? 1u : 2u;
+        return Fault(MOTOR_CURRENT_DRIVER_FAULT);
+    }
 
     for (id = 0u; id < 2u; ++id) {
         diagnostic.step = "encoder"; diagnostic.motor = id + 1u;
@@ -359,7 +376,7 @@ void TIM1_UP_IRQHandler(void)
 extern float va,vb;
 void print(void)
 {
-    const uint8_t motor = 0u; /* 0：电机1；1：电机2 */
+    const uint8_t motor = 1u; /* 0：电机1；1：电机2 */
     float id, iq, mechanical, electrical;
     uint32_t mask = __get_PRIMASK();
 
@@ -371,7 +388,7 @@ void print(void)
     __set_PRIMASK(mask);
 
     /* Id(A), Iq(A), 机械角(°), 用于变换的电角度(°) */
-    printf("%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\r\n",
-           id, iq, mechanical, electrical,va,vb);
+    printf("%.3f,%.3f,%.3f\r\n",
+           target_iq[1],id, iq);
 }
 

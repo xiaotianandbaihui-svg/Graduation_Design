@@ -129,7 +129,7 @@ int FootPID_Update(FootPID *p, float roll_deg, const float wheel_rpm[2],
     y[1] += common_step;
 
 
-    error = p->target_rpm[0] - ((float)sign[0] * wheel_rpm[0] + (float)sign[1] * wheel_rpm[1]) / 2.0f;
+    error = p->target_rpm[0] - WheelSpeed_ForwardMean(wheel_rpm);
     if (fabsf(error) <= FOOT_SPEED_DEADBAND_RPM) error = 0.0f;
     offset = PID_Update(&state.x[0], error);   /* 相对配平点的偏移 */
     if (!isfinite(offset)) return 0;
@@ -150,13 +150,17 @@ void SpeedPID_Init(PID *p)
     PID_Init(p, SPEED_KP, SPEED_KI, 0.0f, SPEED_PITCH_MAX_DEG);
 }
 
+float WheelSpeed_ForwardMean(const float wheel_rpm[2])
+{
+    return (FOOT_WHEEL_SIGN_LEFT * wheel_rpm[0] +
+            FOOT_WHEEL_SIGN_RIGHT * wheel_rpm[1]) * 0.5f;
+}
+
 int SpeedPID_Update(PID *p, float target_rpm,
                     const float wheel_rpm[2], float *target_pitch)
 {
     /* 统一为车前进方向为正，再取平均轮速。 */
-    float actual_rpm =
-        (FOOT_WHEEL_SIGN_LEFT  * wheel_rpm[0] +
-         FOOT_WHEEL_SIGN_RIGHT * wheel_rpm[1]) * 0.5f;
+    float actual_rpm = WheelSpeed_ForwardMean(wheel_rpm);
 
     float pitch = PID_Update(p, target_rpm - actual_rpm);
 

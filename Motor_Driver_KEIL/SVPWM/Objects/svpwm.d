@@ -32,6 +32,9 @@
 .\objects\svpwm.o: .\Library\misc.h
 .\objects\svpwm.o: Hardware\tle5012b.h
 .\objects\svpwm.o: D:\My_Keil\Keil_v5\ARM\ARMCC\Bin\..\include\math.h
+.\objects\svpwm.o: Hardware\cycle_counter.h
+.\objects\svpwm.o: Hardware\foc_math.h
 .\objects\svpwm.o: .\System\Delay.h
 .\objects\svpwm.o: Hardware\current_sense.h
+.\objects\svpwm.o: Hardware\motor_current.h
 .\objects\svpwm.o: D:\My_Keil\Keil_v5\ARM\ARMCC\Bin\..\include\stdio.h

@@ -6,6 +6,7 @@
 #include <math.h>
 #include "Delay.h"
 #include "current_sense.h"
+#include "motor_current.h"
 #include <stdio.h>
 
 float zero_point_1=0,zero_point_2=0;//记录两个电机在磁编码器特定安装下的A相角度
@@ -33,10 +34,10 @@ static void PrintInitPins(const char *label, uint16_t ia, uint16_t ib,
            !!(ob & GPIO_Pin_4), !!(ib & GPIO_Pin_4),
            !!(ia & GPIO_Pin_8), !!(ib & GPIO_Pin_5));
     printf(" INL1 ABC(out/in)=%u%u%u/%u%u%u INL2 ABC(out/in)=%u%u%u/%u%u%u\r\n",
-           !!(ob & GPIO_Pin_12), !!(ob & GPIO_Pin_11), !!(ob & GPIO_Pin_10),
-           !!(ib & GPIO_Pin_12), !!(ib & GPIO_Pin_11), !!(ib & GPIO_Pin_10),
-           !!(ob & GPIO_Pin_6), !!(ob & GPIO_Pin_3), !!(oa & GPIO_Pin_15),
-           !!(ib & GPIO_Pin_6), !!(ib & GPIO_Pin_3), !!(ia & GPIO_Pin_15));
+           !!(ob & GPIO_Pin_1), !!(ob & GPIO_Pin_10), !!(ob & GPIO_Pin_11),
+           !!(ib & GPIO_Pin_1), !!(ib & GPIO_Pin_10), !!(ib & GPIO_Pin_11),
+           !!(oa & GPIO_Pin_15), !!(ob & GPIO_Pin_3), !!(ob & GPIO_Pin_6),
+           !!(ia & GPIO_Pin_15), !!(ib & GPIO_Pin_3), !!(ib & GPIO_Pin_6));
 }
 
 static void ClearCalibration(void)
@@ -63,7 +64,7 @@ static float Wrap360(float angle)
 void PhaseEnable(uint8_t id, BitAction state)
 {
     if (id == 0u) {
-        GPIO_WriteBit(GPIOB, GPIO_Pin_12 | GPIO_Pin_11 | GPIO_Pin_10, state);
+        GPIO_WriteBit(GPIOB, GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11, state);
     } else {
         GPIO_WriteBit(GPIOB, GPIO_Pin_6 | GPIO_Pin_3, state);
         GPIO_WriteBit(GPIOA, GPIO_Pin_15, state);
@@ -105,8 +106,9 @@ static int DriverOK(void)
     fault1_level = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_8);
     fault2_level = GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_5);
 
-    return fault1_level == Bit_SET &&
-           fault2_level == Bit_SET;
+    /* 电流环运行时由TIM1每拍确认nFAULT；启动/对齐仍即时检查。 */
+    return MotorCurrent_GetStatus() == MOTOR_CURRENT_RUNNING ||
+           (fault1_level == Bit_SET && fault2_level == Bit_SET);
 }
 
 static void PinMode(GPIO_TypeDef *port, uint16_t pins, GPIOMode_TypeDef mode)
@@ -177,7 +179,7 @@ int SVPWM_Init(void)
     PhaseEnable(1u, Bit_RESET);
 
     /*DRV8323的INLA/B/C引脚*/
-    PinMode(GPIOB, GPIO_Pin_12 | GPIO_Pin_11 | GPIO_Pin_10 |
+    PinMode(GPIOB, GPIO_Pin_1 | GPIO_Pin_10 | GPIO_Pin_11 |
                    GPIO_Pin_6 | GPIO_Pin_3, GPIO_Mode_Out_PP);
     PinMode(GPIOA, GPIO_Pin_15, GPIO_Mode_Out_PP);
 
@@ -215,7 +217,7 @@ int SVPWM_Init(void)
     InitTestStep("DRV wake / nFAULT");
     if (!DriverOK()) return Fail();
     InitTestStep("ADC / CSA zero calibration");
-    if (!CurrentSense_Init()) return Fail();
+    if (!CurrentSense_Init()) return Fail();/*ADC相对应初始化*/
     if (init_test_step) {
         uint8_t id;
         float a, b;
@@ -327,7 +329,7 @@ static int AlignAndRead(uint8_t id, float voltage_deg, float *mechanical)
 /*主函数对于电机部分的更新直接调用这个函数就好，这个函数会递归调用ADC初始化，DRV初始化的*/
 int Motor_init(void)
 {
-    float zeros[2], angle180[2], delta, expected;
+    float zeros[2], angle150[2], delta, expected;
     int8_t signs[2];
     uint8_t id;
     TLE_Result result;
@@ -359,13 +361,13 @@ int Motor_init(void)
         InitTestStep(id == 0u ? "M1 align 0deg" : "M2 align 0deg");
         if (!AlignAndRead(id, 0.0f, &zeros[id])) return 0;
         InitTestStep(id == 0u ? "M1 align 150deg" : "M2 align 150deg");
-        if (!AlignAndRead(id, 150.0f, &angle180[id])) return 0;
+        if (!AlignAndRead(id, 150.0f, &angle150[id])) return 0;
         if (init_test_step) {
             ia = GPIO_ReadInputData(GPIOA); ib = GPIO_ReadInputData(GPIOB);
             oa = GPIO_ReadOutputData(GPIOA); ob = GPIO_ReadOutputData(GPIOB);
         }
-        SVPWM_Stop(id); /* 两次对齐之间不停机；完成90度测量后再停机打印。 */
-				delta = angle180[id] - zeros[id];
+        SVPWM_Stop(id); /* 两次对齐之间不停机；完成150度测量后再停机打印。 */
+				delta = angle150[id] - zeros[id];
 
 				if (delta >= 180.0f) delta -= 360.0f;
 				if (delta < -180.0f) delta += 360.0f;
@@ -374,7 +376,7 @@ int Motor_init(void)
 				
         if (init_test_step) {
             printf("[ALIGN M%u] mech0=%.3f mech90=%.3f delta=%.3f expected_abs=%.3fdeg\r\n",
-                   (unsigned)(id + 1u), zeros[id], angle180[id], delta, expected);
+                   (unsigned)(id + 1u), zeros[id], angle150[id], delta, expected);
             PrintInitPins("ALIGN90_BEFORE_STOP", ia, ib, oa, ob);
             printf("[PWM M%u] ARR=%u CCR_A/B/C=%u/%u/%u (last 90deg command)\r\n",
                    (unsigned)(id + 1u), (unsigned)timer[id]->ARR,
@@ -392,10 +394,10 @@ int Motor_init(void)
     encoder_sign[1] = signs[1];
     zero_point_1 = zeros[0];
     zero_point_2 = zeros[1];
-    first_mechanical_angle = angle180[0];
-    second_mechanical_angle = angle180[1];
-    electrical1 = Wrap360((float)signs[0] * SVPWM_POLE_PAIRS * (angle180[0] - zeros[0]));
-    electrical2 = Wrap360((float)signs[1] * SVPWM_POLE_PAIRS * (angle180[1] - zeros[1]));
+    first_mechanical_angle = angle150[0];
+    second_mechanical_angle = angle150[1];
+    electrical1 = Wrap360((float)signs[0] * SVPWM_POLE_PAIRS * (angle150[0] - zeros[0]));
+    electrical2 = Wrap360((float)signs[1] * SVPWM_POLE_PAIRS * (angle150[1] - zeros[1]));
     calibrated = 1u;/*设置已校准标记，这里的校准表示：电角度和机械角度方向已经用正负符号统一，ADC和DRV8323的校准程序也已经完全成功执行*/
     return 1;
 }

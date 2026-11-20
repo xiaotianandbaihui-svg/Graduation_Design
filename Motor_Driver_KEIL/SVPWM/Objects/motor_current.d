@@ -36,4 +36,5 @@
 .\objects\motor_current.o: Hardware\tle5012b.h
 .\objects\motor_current.o: Hardware\cycle_counter.h
 .\objects\motor_current.o: D:\My_Keil\Keil_v5\ARM\ARMCC\Bin\..\include\math.h
+.\objects\motor_current.o: Hardware\foc_math.h
 .\objects\motor_current.o: D:\My_Keil\Keil_v5\ARM\ARMCC\Bin\..\include\stdio.h
